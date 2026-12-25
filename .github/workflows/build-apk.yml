@@ -62,7 +62,6 @@ jobs:
       - name: Configure Android build properties
         working-directory: YtFlow-Kotlin
         env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
           YT_INNERTUBE_KEY: ${{ secrets.YT_INNERTUBE_KEY }}
         run: |
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
