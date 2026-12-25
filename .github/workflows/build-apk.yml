@@ -20,7 +20,7 @@ jobs:
     name: Build Android debug APK
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -35,19 +35,34 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.10.2"
-
-      - name: Decode and extract Android project
+      - name: Decode and validate Android project archive
         run: |
-          base64 --decode source/YtFlow-Kotlin-GitHub-Ready.zip.b64 > /tmp/ytflow-project.zip
+          cat \
+            source/project.part01 \
+            source/project.part02 \
+            source/project.part03 \
+            source/project.part04 \
+            source/project.part05 \
+            source/project.part06 \
+            source/project.part07 \
+            source/project.part08 \
+            source/project.part09 \
+            source/project.part10 \
+            source/project.part11 \
+            source/project.part12 \
+            source/project.part13 \
+            source/project.part13.tail \
+            source/project.part14 \
+            source/project.part15 \
+            > /tmp/ytflow-project.zip.b64
+          base64 --decode /tmp/ytflow-project.zip.b64 > /tmp/ytflow-project.zip
+          unzip -tq /tmp/ytflow-project.zip
           unzip -q /tmp/ytflow-project.zip -d "$GITHUB_WORKSPACE"
 
-      - name: Configure build properties
+      - name: Configure Android build properties
         working-directory: YtFlow-Kotlin
         env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
           YT_INNERTUBE_KEY: ${{ secrets.YT_INNERTUBE_KEY }}
         run: |
           printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
@@ -55,7 +70,10 @@ jobs:
             printf 'YT_INNERTUBE_KEY=%s\n' "$YT_INNERTUBE_KEY" >> local.properties
           fi
 
-      - name: Build APK
+      - name: Set up Java-compatible Gradle wrapper
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
         working-directory: YtFlow-Kotlin
         run: |
           chmod +x ./gradlew
@@ -65,7 +83,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: YtFlow-debug-apk
-          path: YtFlow-Kotlin/app/build/outputs/apk/debug/app-debug.apk
+          path: YtFlow-Kotlin/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -73,5 +91,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: YtFlow-Kotlin/app/build/outputs/apk/debug/app-debug.apk
+          files: YtFlow-Kotlin/app/build/outputs/apk/debug/*.apk
           generate_release_notes: true
