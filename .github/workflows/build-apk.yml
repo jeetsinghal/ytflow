@@ -61,6 +61,9 @@ jobs:
           unzip -tq /tmp/ytflow-project.zip
           unzip -q /tmp/ytflow-project.zip -d "$GITHUB_WORKSPACE"
 
+      - name: Add on-device InnerTube API key settings
+        run: python3 .github/overrides/apply_runtime_api_key_patch.py YtFlow-Kotlin
+
       - name: Configure Android build properties
         working-directory: YtFlow-Kotlin
         env:
