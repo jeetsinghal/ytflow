@@ -1,0 +1,77 @@
+name: Build YtFlow APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ytflow-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Android debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Decode and extract Android project
+        run: |
+          base64 --decode source/YtFlow-Kotlin-GitHub-Ready.zip.b64 > /tmp/ytflow-project.zip
+          unzip -q /tmp/ytflow-project.zip -d "$GITHUB_WORKSPACE"
+
+      - name: Configure build properties
+        working-directory: YtFlow-Kotlin
+        env:
+          YT_INNERTUBE_KEY: ${{ secrets.YT_INNERTUBE_KEY }}
+        run: |
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+          if [ -n "$YT_INNERTUBE_KEY" ]; then
+            printf 'YT_INNERTUBE_KEY=%s\n' "$YT_INNERTUBE_KEY" >> local.properties
+          fi
+
+      - name: Build APK
+        working-directory: YtFlow-Kotlin
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace clean assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: YtFlow-debug-apk
+          path: YtFlow-Kotlin/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish tagged APK release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: YtFlow-Kotlin/app/build/outputs/apk/debug/app-debug.apk
+          generate_release_notes: true
